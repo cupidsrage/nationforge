@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NATION FORGE</title>
+<style>
+  :root{
+    --ink:#0c0f0d; --panel:#141b16; --panel2:#0f1511; --line:#26332a;
+    --amber:#e0a338; --brass:#c98b2e; --sage:#7fa688; --alert:#cf4b3a;
+    --ally:#4a8fb0; --text:#d4dcd2; --dim:#7d8a7f; --grid:#18211a;
+    --plains:#4a5d3a; --forest:#2f4a30; --hills:#5c5334; --mountain:#4a4a52;
+    --coast:#2f4a5c; --desert:#7a6a45;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--ink);color:var(--text);
+    font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:13px;line-height:1.5}
+  .wrap{max-width:1320px;margin:0 auto;padding:16px}
+  header{border-bottom:2px solid var(--brass);padding-bottom:12px;margin-bottom:16px;
+    display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .brand{font-size:24px;font-weight:700;letter-spacing:5px;color:var(--amber)}
+  .brand small{display:block;font-size:9px;letter-spacing:5px;color:var(--dim);font-weight:400}
+  .turnbadge{font-size:12px;color:var(--dim);letter-spacing:2px}
+  .turnbadge b{color:var(--amber)}
+  .eyebrow{font-size:10px;letter-spacing:3px;color:var(--brass);text-transform:uppercase;margin-bottom:10px}
+  .panel{background:var(--panel);border:1px solid var(--line);padding:14px;margin-bottom:14px;position:relative}
+  .panel::before{content:'';position:absolute;top:-1px;left:-1px;width:9px;height:9px;
+    border-top:2px solid var(--brass);border-left:2px solid var(--brass)}
+
+  /* resource bar */
+  .resbar{display:flex;gap:14px;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);
+    padding:10px 14px;margin-bottom:14px}
+  .res{display:flex;flex-direction:column;min-width:64px}
+  .res .k{font-size:9px;letter-spacing:1px;color:var(--dim);text-transform:uppercase}
+  .res .v{font-size:16px;font-weight:700}
+  .res .d{font-size:10px}
+  .up{color:var(--sage)} .down{color:var(--alert)}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:14px}
+  @media(max-width:1000px){.layout{grid-template-columns:1fr}}
+
+  /* map */
+  .mapwrap{overflow:auto;border:1px solid var(--line);background:var(--panel2);padding:8px}
+  .map{display:grid;gap:2px}
+  .tile{aspect-ratio:1;position:relative;cursor:pointer;border:1px solid #0006;
+    display:flex;align-items:center;justify-content:center;font-size:10px;min-width:34px;transition:.08s}
+  .tile:hover{outline:2px solid var(--amber);z-index:2}
+  .tile.sel{outline:2px solid var(--amber);z-index:3}
+  .tile.plains{background:var(--plains)} .tile.forest{background:var(--forest)}
+  .tile.hills{background:var(--hills)} .tile.mountain{background:var(--mountain)}
+  .tile.coast{background:var(--coast)} .tile.desert{background:var(--desert)}
+  .tile .own{position:absolute;inset:0;opacity:.34}
+  .tile .bld{position:absolute;bottom:1px;right:2px;font-size:11px;z-index:2;text-shadow:0 0 3px #000}
+  .tile .dep{position:absolute;top:1px;left:2px;font-size:9px;z-index:2}
+  .tile .army{position:absolute;top:1px;right:2px;font-size:9px;font-weight:700;z-index:2;
+    background:#000a;padding:0 3px;border-radius:2px}
+  .tile .army.mine{color:var(--sage)} .tile .army.enemy{color:var(--alert)}
+  .tile .cap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;z-index:1}
+
+  .tabs{display:flex;gap:2px;margin-bottom:12px;flex-wrap:wrap}
+  .tab{padding:6px 11px;border:1px solid var(--line);cursor:pointer;font-size:11px;letter-spacing:1px;
+    color:var(--dim);background:var(--panel2);text-transform:uppercase}
+  .tab.on{color:var(--amber);border-color:var(--brass);background:var(--panel)}
+  .tabpage{display:none} .tabpage.on{display:block}
+
+  label{display:block;font-size:10px;color:var(--dim);letter-spacing:1px;margin:8px 0 3px;text-transform:uppercase}
+  input,select{width:100%;background:var(--ink);border:1px solid var(--line);color:var(--text);
+    padding:7px;font-family:inherit;font-size:12px}
+  input[type=range]{padding:0;accent-color:var(--brass)}
+  .rv{float:right;color:var(--amber)}
+  button{background:transparent;border:1px solid var(--brass);color:var(--amber);padding:7px 12px;
+    font-family:inherit;font-size:11px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:.1s}
+  button:hover{background:var(--brass);color:var(--ink)}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button.small{padding:3px 7px;font-size:10px}
+  button.danger{border-color:var(--alert);color:var(--alert)}button.danger:hover{background:var(--alert);color:var(--ink)}
+  button.ally{border-color:var(--ally);color:var(--ally)}button.ally:hover{background:var(--ally);color:var(--ink)}
+  button.big{width:100%;padding:12px;font-size:13px;letter-spacing:3px}
+  .btnrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th{text-align:left;color:var(--brass);font-size:9px;letter-spacing:1px;padding:5px;border-bottom:1px solid var(--line)}
+  td{padding:5px;border-bottom:1px dashed var(--line);vertical-align:middle}
+  .tag{font-size:9px;padding:1px 5px;border:1px solid;letter-spacing:1px}
+  .tag.war{color:var(--alert);border-color:var(--alert)} .tag.allied{color:var(--ally);border-color:var(--ally)}
+  .tag.neutral{color:var(--dim);border-color:var(--dim)} .tag.trade{color:var(--sage);border-color:var(--sage)}
+  .bar{height:6px;background:var(--grid);margin-top:3px}.bar>i{display:block;height:100%;background:var(--amber)}
+  .bar.red>i{background:var(--alert)}.bar.green>i{background:var(--sage)}
+
+  .feed{max-height:220px;overflow-y:auto}
+  .ev{padding:5px 0;border-bottom:1px dashed var(--line);font-size:11px}
+  .ev .kind{color:var(--brass);font-size:9px;letter-spacing:1px}
+  .ev.battle .kind,.ev.war .kind,.ev.rebellion .kind,.ev.loss .kind{color:var(--alert)}
+  .ev.research .kind,.ev.conquest .kind{color:var(--sage)}
+
+  #login{max-width:480px;margin:50px auto}
+  .hidden{display:none}
+  .toast{position:fixed;bottom:18px;right:18px;background:var(--panel);border:1px solid var(--brass);
+    padding:11px 15px;max-width:360px;font-size:12px;z-index:60;box-shadow:0 6px 24px #000a}
+  .toast.err{border-color:var(--alert);color:var(--alert)}
+  .toast.win{border-color:var(--sage);color:var(--sage)}
+  .legend{font-size:10px;color:var(--dim);margin-top:8px;display:flex;gap:10px;flex-wrap:wrap}
+  .legend span{display:flex;align-items:center;gap:3px}
+  .sw{width:11px;height:11px;display:inline-block;border:1px solid #0006}
+  .selinfo{font-size:11px;color:var(--dim);margin-bottom:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .factionrow{margin:6px 0}
+  .ideo-opt{border:1px solid var(--line);padding:8px;margin:5px 0;cursor:pointer}
+  .ideo-opt:hover{border-color:var(--brass)} .ideo-opt.on{border-color:var(--amber);background:var(--panel2)}
+  .ideo-opt b{color:var(--amber)} .ideo-opt small{color:var(--dim);display:block}
+  .hint{font-size:10px;color:var(--dim);margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">NATION FORGE<small>STRATEGIC COMMAND</small></div>
+    <div class="turnbadge" id="turnbadge"></div>
+  </header>
+
+  <!-- LOGIN -->
+  <div id="login" class="panel">
+    <div class="eyebrow">Found a Nation</div>
+    <label>Nation name</label><input id="fName" placeholder="The Verdant Republic">
+    <label>Leader</label><input id="fLeader" placeholder="Chancellor Vale">
+    <label>Ideology</label>
+    <div id="ideoList"></div>
+    <div class="btnrow"><button class="big" onclick="createNation()">Establish Government</button></div>
+    <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+      <div class="eyebrow">Resume Command</div>
+      <div class="grid2">
+        <div><label>Nation ID</label><input id="fId"></div>
+        <div><label>Token</label><input id="fToken"></div>
+      </div>
+      <div class="btnrow"><button onclick="loadNation()">Resume</button></div>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div id="game" class="hidden">
+    <div class="resbar" id="resbar"></div>
+    <div class="layout">
+      <!-- LEFT: MAP -->
+      <div>
+        <div class="panel">
+          <div class="eyebrow">World Map</div>
+          <div class="selinfo" id="selinfo">Select a tile to inspect and act.</div>
+          <div class="mapwrap"><div class="map" id="map"></div></div>
+          <div class="legend" id="legend"></div>
+        </div>
+        <div class="panel" id="tileActions"><div class="eyebrow">Tile Actions</div>
+          <div id="tileActionBody" style="color:var(--dim)">No tile selected.</div>
+        </div>
+      </div>
+
+      <!-- RIGHT: CONTROL TABS -->
+      <div>
+        <div class="tabs">
+          <div class="tab on" data-tab="state">State</div>
+          <div class="tab" data-tab="research">Research</div>
+          <div class="tab" data-tab="politics">Politics</div>
+          <div class="tab" data-tab="military">Military</div>
+          <div class="tab" data-tab="diplomacy">Diplomacy</div>
+          <div class="tab" data-tab="espionage">Espionage</div>
+        </div>
+
+        <div class="tabpage on" id="tab-state">
+          <div class="panel"><div class="eyebrow">Nation</div><div id="stateBody"></div></div>
+          <div class="panel"><div class="eyebrow">Dispatches</div><div class="feed" id="feed"></div></div>
+          <div class="panel"><div class="eyebrow">Global Standing</div>
+            <table><thead><tr><th>#</th><th>Nation</th><th>Score</th><th>Tiles</th><th>Tech</th><th>Mil</th></tr></thead>
+            <tbody id="board"></tbody></table>
+          </div>
+        </div>
+
+        <div class="tabpage" id="tab-research">
+          <div class="panel"><div class="eyebrow">Research</div>
+            <div id="researchNow" class="hint"></div>
+            <div id="techList"></div>
+          </div>
+        </div>
+
+        <div class="tabpage" id="tab-politics">
+          <div class="panel"><div class="eyebrow">Taxation</div>
+            <label>Tax rate <span class="rv" id="vTax">20%</span></label>
+            <input type="range" id="pTax" min="0" max="90" value="20" oninput="vTax.textContent=this.value+'%'">
+            <div class="hint">Higher taxes fund the treasury but erode happiness above 20%.</div>
+            <div class="btnrow"><button onclick="saveTax()">Set Tax</button></div>
+          </div>
+          <div class="panel"><div class="eyebrow">Factions</div><div id="factions"></div></div>
+          <div class="panel"><div class="eyebrow">Laws</div><div id="laws"></div></div>
+        </div>
+
+        <div class="tabpage" id="tab-military">
+          <div class="panel"><div class="eyebrow">Armies</div><div id="armies"></div></div>
+          <div class="panel"><div class="eyebrow">Doctrine</div>
+            <div class="hint">Recruit units at a tile with a Barracks (select it on the map). Move armies one step per action; movement resets each turn.</div>
+          </div>
+        </div>
+
+        <div class="tabpage" id="tab-diplomacy">
+          <div class="panel"><div class="eyebrow">Nations</div>
+            <table><thead><tr><th>Nation</th><th>Ideology</th><th>Tiles</th><th>Status</th><th></th></tr></thead>
+            <tbody id="dipTable"></tbody></table>
+          </div>
+          <div class="panel"><div class="eyebrow">Propose Trade Treaty</div>
+            <label>To</label><select id="trTarget"></select>
+            <div class="grid2">
+              <div><label>You give / turn</label>
+                <select id="trGiveRes"></select><input type="number" id="trGiveAmt" value="10" min="0"></div>
+              <div><label>You receive / turn</label>
+                <select id="trGetRes"></select><input type="number" id="trGetAmt" value="10" min="0"></div>
+            </div>
+            <div class="btnrow"><button onclick="proposeTreaty()">Propose</button></div>
+          </div>
+          <div class="panel"><div class="eyebrow">Treaties</div><div id="treaties"></div></div>
+        </div>
+
+        <div class="tabpage" id="tab-espionage">
+          <div class="panel"><div class="eyebrow">Intelligence Service</div>
+            <div id="spyGate" class="hint"></div>
+            <div class="btnrow"><button id="trainSpyBtn" onclick="trainSpy()">Train Agent (150 gold)</button></div>
+            <div id="spies" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <button class="big" id="endTurnBtn" onclick="endTurn()">End Turn</button>
+      <div class="hint" id="turnHint" style="text-align:center;margin-top:8px"></div>
+    </div>
+    <div class="btnrow" style="justify-content:flex-end">
+      <button class="small" onclick="showCreds()">Credentials</button>
+      <button class="small danger" onclick="logout()">Log Out</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let ID=localStorage.getItem('nf_id'), TOKEN=localStorage.getItem('nf_token');
+let DATA=null, NATION=null, MAP=null, SEL=null, IDEO='democracy';
+const H=()=>({'Content-Type':'application/json','x-nation-id':ID,'x-nation-token':TOKEN});
+const fmt=n=>Math.round(n).toLocaleString();
+const BLD_ICON={farm:'🌾',lumbermill:'🪵',mine:'⛏',derrick:'🛢',factory:'🏭',refinery:'⚗',market:'🏛',lab:'🔬',barracks:'⚔',fort:'🏰'};
+const DEP_ICON={farmland:'✿',ironvein:'◆',oilfield:'●',oldgrowth:'♣',goldlode:'★',none:''};
+
+function toast(m,cls){const t=document.createElement('div');t.className='toast '+(cls||'');t.textContent=m;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),4500);}
+
+async function boot(){
+  DATA=await (await fetch('/api/data')).json();
+  // ideology picker
+  ideoList.innerHTML=Object.entries(DATA.ideologies).map(([k,v])=>
+    `<div class="ideo-opt${k==='democracy'?' on':''}" data-ideo="${k}" onclick="pickIdeo('${k}')">
+      <b>${v.name}</b><small>${v.desc}</small></div>`).join('');
+  if(ID&&TOKEN) enter();
+}
+function pickIdeo(k){IDEO=k;document.querySelectorAll('.ideo-opt').forEach(e=>e.classList.toggle('on',e.dataset.ideo===k));}
+
+async function createNation(){
+  const name=fName.value.trim(),leader=fLeader.value.trim();
+  if(!name||!leader)return toast('Name and leader required',true);
+  const r=await fetch('/api/nations',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name,leader,ideology:IDEO})});
+  const d=await r.json(); if(d.error)return toast(d.error,'err');
+  ID=d.id;TOKEN=d.token;localStorage.setItem('nf_id',ID);localStorage.setItem('nf_token',TOKEN);
+  toast('Nation founded — save your credentials from the button below.','win');
+  enter();
+}
+function loadNation(){ID=fId.value.trim();TOKEN=fToken.value.trim();
+  localStorage.setItem('nf_id',ID);localStorage.setItem('nf_token',TOKEN);enter();}
+function logout(){localStorage.clear();location.reload();}
+function showCreds(){toast('ID: '+ID+'  |  TOKEN: '+TOKEN);}
+function enter(){login.classList.add('hidden');game.classList.remove('hidden');refresh();}
+
+// tab switching
+document.addEventListener('click',e=>{
+  if(e.target.classList.contains('tab')){
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+    document.querySelectorAll('.tabpage').forEach(p=>p.classList.remove('on'));
+    e.target.classList.add('on');
+    document.getElementById('tab-'+e.target.dataset.tab).classList.add('on');
+  }
+});
+
+async function refresh(){
+  try{
+    NATION=await (await fetch('/api/nation',{headers:H()})).json();
+    if(NATION.error){toast(NATION.error,'err');if(NATION.error.includes('eliminated'))return;return;}
+    turnbadge.innerHTML=`TURN <b>${NATION.worldTurn}</b> · ${NATION.name.toUpperCase()} · ${DATA.ideologies[NATION.ideology].name}`;
+    renderResbar(); renderState(); renderResearch(); renderPolitics(); renderMilitary();
+    await renderMap(); renderFeed(); renderBoard(); renderDiplomacy(); renderEspionage();
+    endTurnBtn.textContent = NATION.turn_ready ? 'Waiting for other nations…' : 'End Turn';
+    endTurnBtn.disabled = !!NATION.turn_ready;
+  }catch(e){toast('Connection error',true);}
+}
+
+function renderResbar(){
+  const icons={food:'🌾',timber:'🪵',ore:'⛏',oil:'🛢',goods:'📦',gold:'💰',research:'🔬'};
+  resbar.innerHTML=DATA.resources.map(r=>
+    `<div class="res"><span class="k">${icons[r]||''} ${r}</span><span class="v">${fmt(NATION[r])}</span></div>`).join('');
+}
+
+function renderState(){
+  const approval=((NATION.fac_labor+NATION.fac_business+NATION.fac_military+NATION.fac_populace)/4).toFixed(0);
+  stateBody.innerHTML=`
+    <table>
+      <tr><td>Leader</td><td>${NATION.leader}</td></tr>
+      <tr><td>Territory</td><td>${NATION.tileCount} tiles</td></tr>
+      <tr><td>Armies</td><td>${NATION.armyCount}</td></tr>
+      <tr><td>Tech known</td><td>${NATION.techs.length}</td></tr>
+      <tr><td>Tax rate</td><td>${NATION.tax_rate}%</td></tr>
+    </table>
+    <div style="margin-top:10px">
+      <label>Happiness <span class="rv">${NATION.happiness.toFixed(0)}%</span></label>
+      <div class="bar green"><i style="width:${NATION.happiness}%"></i></div>
+      <label>Unrest <span class="rv">${NATION.unrest.toFixed(0)}%</span></label>
+      <div class="bar red"><i style="width:${NATION.unrest}%"></i></div>
+      <label>Faction approval <span class="rv">${approval}%</span></label>
+      <div class="bar"><i style="width:${approval}%"></i></div>
+    </div>`;
+}
+
+function renderResearch(){
+  const rq=NATION.researchQueue;
+  researchNow.textContent = rq&&rq.tech ? `Researching ${DATA.tech[rq.tech].name} — ${Math.round(rq.progress)}/${DATA.tech[rq.tech].cost} (banked ${fmt(NATION.research)} applies at end of turn)` : `No active project. Banked research: ${fmt(NATION.research)}.`;
+  const known=new Set(NATION.techs);
+  techList.innerHTML=Object.entries(DATA.tech).map(([k,t])=>{
+    const have=known.has(k);
+    const canDo=t.prereq.every(p=>known.has(p));
+    const active=rq&&rq.tech===k;
+    return `<div class="panel" style="margin:6px 0;padding:9px">
+      <div style="display:flex;justify-content:space-between">
+        <b style="color:${have?'var(--sage)':'var(--amber)'}">${t.name}</b>
+        <span class="hint">${have?'✓ known':t.cost+' 🔬'}</span></div>
+      <div class="hint">${t.effect}${t.prereq.length?' · needs: '+t.prereq.map(p=>DATA.tech[p].name).join(', '):''}</div>
+      ${have?'':`<div class="btnrow"><button class="small" ${canDo?'':'disabled'} onclick="research('${k}')">${active?'Researching':'Research'}</button></div>`}
+    </div>`;
+  }).join('');
+}
+async function research(tech){
+  const r=await (await fetch('/api/research',{method:'POST',headers:H(),body:JSON.stringify({tech})})).json();
+  if(r.error)return toast(r.error,'err'); toast('Now researching '+r.researching);refresh();
+}
+
+function renderPolitics(){
+  pTax.value=NATION.tax_rate; vTax.textContent=NATION.tax_rate+'%';
+  factions.innerHTML=Object.entries(DATA.factions).map(([k,f])=>{
+    const v=NATION['fac_'+k];
+    return `<div class="factionrow"><label>${f.name} <span class="rv">${v.toFixed(0)}%</span></label>
+      <div class="bar ${v<35?'red':v>65?'green':''}"><i style="width:${v}%"></i></div>
+      <div class="hint">Cares about: ${f.cares}</div></div>`;
+  }).join('');
+  laws.innerHTML=Object.entries(DATA.laws).map(([cat,law])=>{
+    const cur=NATION['law_'+cat];
+    return `<div style="margin-bottom:10px"><label>${law.name}</label>
+      ${Object.entries(law.options).map(([ok,o])=>
+        `<button class="small ${ok===cur?'':''}" style="${ok===cur?'background:var(--brass);color:var(--ink)':''}"
+          onclick="setLaw('${cat}','${ok}')">${o.name}</button>`).join(' ')}</div>`;
+  }).join('');
+}
+async function saveTax(){
+  await fetch('/api/laws',{method:'POST',headers:H(),body:JSON.stringify({tax_rate:+pTax.value})});
+  toast('Tax rate set');refresh();
+}
+async function setLaw(category,option){
+  const r=await (await fetch('/api/laws',{method:'POST',headers:H(),body:JSON.stringify({category,option})})).json();
+  if(r.error)return toast(r.error,'err'); toast('Law enacted');refresh();
+}
+
+async function renderMilitary(){
+  const armies=await (await fetch('/api/armies',{headers:H()})).json();
+  document.getElementById('armies').innerHTML = armies.length ? armies.map(a=>
+    `<div class="panel" style="margin:6px 0;padding:9px">
+      <div style="display:flex;justify-content:space-between">
+        <b>Army @ (${a.x},${a.y})</b><span class="hint">${a.moveLeft} move left</span></div>
+      <div class="hint">${a.units.map(u=>`${u.count}× ${DATA.units[u.unit].name}`).join(', ')||'empty'}</div>
+      <div class="hint">Select this tile on the map to move or fight.</div>
+    </div>`).join('') : '<div class="hint">No armies. Build a Barracks and recruit.</div>';
+}
+
+// ---------------- MAP ----------------
+async function renderMap(){
+  MAP=await (await fetch('/api/map',{headers:H()})).json();
+  const m=document.getElementById('map');
+  m.style.gridTemplateColumns=`repeat(${MAP.width},1fr)`;
+  m.innerHTML=MAP.tiles.map(t=>{
+    const sel=SEL&&SEL.x===t.x&&SEL.y===t.y?' sel':'';
+    const own=t.ownerColor?`<span class="own" style="background:${t.ownerColor}"></span>`:'';
+    const bld=t.building?`<span class="bld">${BLD_ICON[t.building]||'▪'}</span>`:'';
+    const dep=t.deposit!=='none'?`<span class="dep">${DEP_ICON[t.deposit]}</span>`:'';
+    let army='';
+    if(t.armies.length){const a=t.armies[0];army=`<span class="army ${a.mine?'mine':'enemy'}">${a.total}</span>`;}
+    const isCap=(NATION.capital_x===t.x&&NATION.capital_y===t.y)?'<span class="cap">★</span>':'';
+    return `<div class="tile ${t.terrain}${sel}" data-x="${t.x}" data-y="${t.y}"
+      onclick="selectTile(${t.x},${t.y})" title="(${t.x},${t.y}) ${DATA.terrain[t.terrain].name}">
+      ${own}${isCap}${dep}${bld}${army}</div>`;
+  }).join('');
+  legend.innerHTML=Object.entries(DATA.terrain).map(([k,v])=>
+    `<span><i class="sw tile ${k}" style="position:static"></i>${v.name}</span>`).join('');
+  if(SEL)renderTileActions();
+}
+function selectTile(x,y){SEL={x,y};renderMap();renderTileActions();}
+
+function renderTileActions(){
+  const t=MAP.tiles.find(t=>t.x===SEL.x&&t.y===SEL.y);
+  selinfo.textContent=`(${t.x},${t.y}) · ${DATA.terrain[t.terrain].name}`+
+    (t.deposit!=='none'?` · ${DATA.deposits[t.deposit].name}`:'')+
+    (t.ownerName?` · ${t.ownerName}`:' · unclaimed')+
+    (t.building?` · ${DATA.buildings[t.building].name}`:'');
+  const body=document.getElementById('tileActionBody');
+  let html='';
+  // Build options (my tile, no building)
+  if(t.mine && !t.building){
+    const opts=Object.entries(DATA.buildings).filter(([k,b])=>{
+      const terrOk=!b.req||terrainAllows(b,t.terrain);
+      return terrOk;
+    });
+    html+=`<label>Construct</label><div class="btnrow">`+
+      opts.map(([k,b])=>{
+        const techOk=!b.needsTech||NATION.techs.includes(b.needsTech);
+        const cost=Object.entries(b.cost).map(([r,v])=>`${v}${r[0]}`).join(' ');
+        return `<button class="small" ${techOk?'':'disabled'} title="${cost}${b.needsTech&&!techOk?' — needs '+DATA.tech[b.needsTech].name:''}"
+          onclick="build(${t.x},${t.y},'${k}')">${b.name}</button>`;
+      }).join('')+`</div>`;
+  }
+  // Claim (unowned, adjacent handled server-side)
+  if(!t.owner){
+    html+=`<div class="btnrow"><button class="small" onclick="claim(${t.x},${t.y})">Claim (40 gold)</button></div>`;
+  }
+  // Recruit (my barracks)
+  if(t.mine && t.building==='barracks'){
+    html+=`<label>Recruit</label><select id="recUnit">`+
+      Object.entries(DATA.units).map(([k,u])=>{
+        const ok=!u.needsTech||NATION.techs.includes(u.needsTech);
+        return `<option value="${k}" ${ok?'':'disabled'}>${u.name}${ok?'':' (locked)'}</option>`;
+      }).join('')+`</select>
+      <input type="number" id="recCount" value="5" min="1" max="50" style="margin-top:5px">
+      <div class="btnrow"><button class="small" onclick="recruit(${t.x},${t.y})">Recruit</button></div>`;
+  }
+  // Move armies here (my army adjacent)
+  const myArmies=(MAP.tiles.flatMap(tt=>tt.armies.filter(a=>a.mine).map(a=>({...a,x:tt.x,y:tt.y}))));
+  const adjArmies=myArmies.filter(a=>Math.abs(a.x-t.x)+Math.abs(a.y-t.y)===1);
+  if(adjArmies.length){
+    html+=`<label>Move / Attack into this tile</label><div class="btnrow">`+
+      adjArmies.map(a=>`<button class="small ${t.owner&&!t.mine?'danger':''}"
+        onclick="moveArmy('${a.id}',${t.x},${t.y})">From (${a.x},${a.y}) [${a.total}]</button>`).join('')+`</div>`;
+  }
+  // Army on this tile
+  const here=t.armies.filter(a=>a.mine);
+  if(here.length) html+=`<div class="hint" style="margin-top:8px">Your forces here: ${here.map(a=>a.total).join(', ')} units. Select an adjacent tile to move them.</div>`;
+  body.innerHTML=html||'<span style="color:var(--dim)">No actions available on this tile.</span>';
+}
+function terrainAllows(b,terrain){
+  // mirror server req rules (client-side hint only)
+  const rules={farm:['plains','coast'],lumbermill:['forest','hills'],mine:['hills','mountain'],derrick:['coast','desert']};
+  if(rules[b.name==='Farm'?'farm':b.name==='Lumber Mill'?'lumbermill':b.name==='Mine'?'mine':b.name==='Oil Derrick'?'derrick':'x'])
+    return rules[Object.keys(BLD_ICON).find(k=>DATA.buildings[k]===b)]?.includes(terrain);
+  return true;
+}
+async function build(x,y,building){
+  const r=await (await fetch('/api/build',{method:'POST',headers:H(),body:JSON.stringify({x,y,building})})).json();
+  if(r.error)return toast(r.error,'err'); toast('Built '+DATA.buildings[building].name);refresh();
+}
+async function claim(x,y){
+  const r=await (await fetch('/api/claim',{method:'POST',headers:H(),body:JSON.stringify({x,y})})).json();
+  if(r.error)return toast(r.error,'err'); toast('Tile claimed');refresh();
+}
+async function recruit(x,y){
+  const unit=document.getElementById('recUnit').value, count=+document.getElementById('recCount').value;
+  const r=await (await fetch('/api/recruit',{method:'POST',headers:H(),body:JSON.stringify({x,y,unit,count})})).json();
+  if(r.error)return toast(r.error,'err'); toast('Recruited');refresh();
+}
+async function moveArmy(armyId,x,y){
+  const r=await (await fetch('/api/move',{method:'POST',headers:H(),body:JSON.stringify({armyId,x,y})})).json();
+  if(r.error)return toast(r.error,'err');
+  if(r.type==='battle') toast(`Battle: ${r.attackerWins?'VICTORY':'held/repelled'} · you lost ~${r.atkLoss}%, enemy ~${r.defLoss}%${r.captured?' · tile captured!':''}`,r.attackerWins?'win':'err');
+  else if(r.type==='capture') toast('Captured tile ('+r.x+','+r.y+')','win');
+  else toast('Army moved');
+  refresh();
+}
+
+// ---------------- FEED / BOARD ----------------
+async function renderFeed(){
+  const evs=await (await fetch('/api/events',{headers:H()})).json();
+  feed.innerHTML=evs.map(e=>`<div class="ev ${e.kind}"><span class="kind">[T${e.turn} ${e.kind}]</span> ${e.message}</div>`).join('');
+}
+async function renderBoard(){
+  const b=await (await fetch('/api/leaderboard')).json();
+  board.innerHTML=b.map((x,i)=>`<tr><td>${i+1}</td>
+    <td><span class="sw" style="background:${x.color}"></span> ${x.name}</td>
+    <td>${fmt(x.score)}</td><td>${x.tiles}</td><td>${x.techs}</td><td>${x.military}</td></tr>`).join('');
+}
+
+// ---------------- DIPLOMACY ----------------
+async function renderDiplomacy(){
+  const world=await (await fetch('/api/world',{headers:H()})).json();
+  const others=world.filter(w=>!w.isMe);
+  dipTable.innerHTML=others.map(x=>{
+    let acts='';
+    if(x.relation==='war')acts=`<button class="small" onclick="dip('${x.id}','make_peace')">Peace</button>`;
+    else acts=`<button class="small ally" onclick="dip('${x.id}','ally')">Ally</button> <button class="small danger" onclick="dip('${x.id}','declare_war')">War</button>`;
+    return `<tr><td><span class="sw" style="background:${x.color}"></span> ${x.name}</td>
+      <td>${DATA.ideologies[x.ideology].name}</td><td>${x.tiles}</td>
+      <td><span class="tag ${x.relation}">${x.relation.toUpperCase()}</span></td><td>${acts}</td></tr>`;
+  }).join('')||'<tr><td colspan=5 class="hint">No other nations yet.</td></tr>';
+  // treaty selects
+  trTarget.innerHTML=others.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');
+  const resOpts=DATA.resources.map(r=>`<option value="${r}">${r}</option>`).join('');
+  trGiveRes.innerHTML=resOpts; trGetRes.innerHTML=resOpts; trGetRes.value='ore';
+  // treaties list
+  const tr=await (await fetch('/api/treaties',{headers:H()})).json();
+  document.getElementById('treaties').innerHTML = tr.length? tr.map(t=>{
+    const flow=`give ${Object.entries(t.give).map(([k,v])=>v+k).join(',')||'—'} / get ${Object.entries(t.get).map(([k,v])=>v+k).join(',')||'—'}`;
+    let act='';
+    if(t.incoming)act=`<button class="small ally" onclick="respondTreaty(${t.id},true)">Accept</button> <button class="small danger" onclick="respondTreaty(${t.id},false)">Reject</button>`;
+    return `<div class="ev"><span class="kind">[${t.kind} · ${t.status}]</span> ${flow} ${act}</div>`;
+  }).join(''):'<div class="hint">No treaties.</div>';
+}
+async function dip(target,action){
+  const r=await (await fetch('/api/diplomacy',{method:'POST',headers:H(),body:JSON.stringify({target,action})})).json();
+  if(r.error)return toast(r.error,'err'); toast('Diplomatic action taken');refresh();
+}
+async function proposeTreaty(){
+  const give={},get={};
+  const ga=+trGiveAmt.value, ka=+trGetAmt.value;
+  if(ga>0)give[trGiveRes.value]=ga; if(ka>0)get[trGetRes.value]=ka;
+  const r=await (await fetch('/api/treaty',{method:'POST',headers:H(),
+    body:JSON.stringify({target:trTarget.value,give,get,kind:'trade'})})).json();
+  if(r.error)return toast(r.error,'err'); toast('Treaty proposed');refresh();
+}
+async function respondTreaty(id,accept){
+  await fetch('/api/treaty/respond',{method:'POST',headers:H(),body:JSON.stringify({id,accept})});
+  toast(accept?'Treaty accepted':'Treaty rejected');refresh();
+}
+
+// ---------------- ESPIONAGE ----------------
+async function renderEspionage(){
+  const hasEsp=NATION.techs.includes('espionage');
+  spyGate.textContent=hasEsp?'Deploy agents to rival nations, then run operations. Each op risks your agent\'s cover.':'Research Espionage to unlock the intelligence service.';
+  trainSpyBtn.disabled=!hasEsp;
+  if(!hasEsp){document.getElementById('spies').innerHTML='';return;}
+  const spies=await (await fetch('/api/spies',{headers:H()})).json();
+  const world=(await (await fetch('/api/world',{headers:H()})).json()).filter(w=>!w.isMe);
+  document.getElementById('spies').innerHTML=spies.length?spies.map(s=>{
+    const targetSel=`<select id="spyLoc_${s.id}">
+      <option value="home" ${s.location==='home'?'selected':''}>Home (idle)</option>
+      ${world.map(w=>`<option value="${w.id}" ${s.location===w.id?'selected':''}>${w.name}</option>`).join('')}</select>`;
+    const ops=Object.entries(DATA.spyOps).map(([k,o])=>
+      `<button class="small" onclick="spyOp('${s.id}','${k}')" title="${o.desc} (cover -${o.coverCost})">${o.name}</button>`).join(' ');
+    return `<div class="panel" style="margin:6px 0;padding:9px">
+      <div style="display:flex;justify-content:space-between"><b>Agent</b><span class="hint">cover ${s.cover.toFixed(0)}%</span></div>
+      <div class="bar green"><i style="width:${s.cover}%"></i></div>
+      <label>Deploy to</label>${targetSel}
+      <div class="btnrow"><button class="small" onclick="deploySpy('${s.id}')">Set Location</button></div>
+      ${s.location!=='home'?`<label>Operations</label><div class="btnrow">${ops}</div>`:''}
+    </div>`;
+  }).join(''):'<div class="hint">No agents trained.</div>';
+}
+async function trainSpy(){
+  const r=await (await fetch('/api/spy/train',{method:'POST',headers:H()})).json();
+  if(r.error)return toast(r.error,'err'); toast('Agent trained');refresh();
+}
+async function deploySpy(spyId){
+  const target=document.getElementById('spyLoc_'+spyId).value;
+  await fetch('/api/spy/deploy',{method:'POST',headers:H(),body:JSON.stringify({spyId,target})});
+  toast('Agent redeployed');refresh();
+}
+async function spyOp(spyId,op){
+  const r=await (await fetch('/api/spy/op',{method:'POST',headers:H(),body:JSON.stringify({spyId,op})})).json();
+  if(r.error)return toast(r.error,'err');
+  if(r.detected)toast('Operation detected!'+(r.spyLost?' Agent lost.':' Agent survived.'),'err');
+  else if(r.intel)toast('Recon: gold '+r.intel.gold+', goods '+r.intel.goods+', oil '+r.intel.oil+', unrest '+r.intel.unrest+', armies '+r.intel.armies,'win');
+  else if(r.stolen)toast('Stole tech: '+DATA.tech[r.stolen].name,'win');
+  else if(r.stolen===null)toast('Nothing to steal — target has no tech you lack.');
+  else if(r.sabotaged)toast('Sabotaged building at '+r.sabotaged,'win');
+  else if(r.unrestAdded)toast('Incited +'+r.unrestAdded+' unrest','win');
+  refresh();
+}
+
+// ---------------- END TURN ----------------
+async function endTurn(){
+  const r=await (await fetch('/api/endturn',{method:'POST',headers:H()})).json();
+  if(r.advanced)toast('Turn '+r.worldTurn+' begins.','win');
+  else toast('Turn ended. Waiting on: '+((r.waiting||[]).join(', ')||'others'));
+  refresh();
+}
+
+boot();
+</script>
+</body>
+</html>
